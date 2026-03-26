@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a2e;
+    font-family: 'Segoe UI', sans-serif;
+    color: #eee;
+  }
+  h1 { margin-bottom: 10px; font-size: 2rem; }
+  #status {
+    font-size: 1.3rem;
+    margin-bottom: 20px;
+    height: 2rem;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(3, 120px);
+    grid-template-rows: repeat(3, 120px);
+    gap: 6px;
+  }
+  .cell {
+    background: #16213e;
+    border: 2px solid #0f3460;
+    border-radius: 8px;
+    font-size: 3.5rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  .cell:hover { background: #1a2a50; }
+  .cell.x { color: #e63946; }
+  .cell.o { color: #2ec44d; }
+  .cell.win { background: #0f3460; animation: pulse 0.6s ease-in-out infinite alternate; }
+  @keyframes pulse { to { background: #1a4a80; } }
+  #restart {
+    margin-top: 24px;
+    padding: 10px 32px;
+    font-size: 1.1rem;
+    border: none;
+    border-radius: 6px;
+    background: #e63946;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  #restart:hover { background: #c1121f; }
+  #score {
+    margin-top: 16px;
+    font-size: 1rem;
+    display: flex;
+    gap: 24px;
+  }
+  #score span.x-score { color: #e63946; }
+  #score span.o-score { color: #2ec44d; }
+</style>
+</head>
+<body>
+<h1>Tic Tac Toe</h1>
+<div id="status">Your turn (X)</div>
+<div id="board"></div>
+<button id="restart">New Game</button>
+<div id="score">
+  <span class="x-score">X: <span id="xWins">0</span></span>
+  <span>Draws: <span id="draws">0</span></span>
+  <span class="o-score">O: <span id="oWins">0</span></span>
+</div>
+
+<script>
+const board = document.getElementById('board');
+const status = document.getElementById('status');
+const restartBtn = document.getElementById('restart');
+const WINS = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+let cells, state, gameOver;
+let scores = { x: 0, o: 0, d: 0 };
+
+function init() {
+  board.innerHTML = '';
+  state = Array(9).fill('');
+  gameOver = false;
+  status.textContent = "Your turn (X)";
+  cells = [];
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.addEventListener('click', () => playerMove(i));
+    board.appendChild(cell);
+    cells.push(cell);
+  }
+}
+
+function playerMove(i) {
+  if (gameOver || state[i]) return;
+  place(i, 'X');
+  if (checkEnd()) return;
+  setTimeout(aiMove, 300);
+}
+
+function aiMove() {
+  const move = bestMove();
+  place(move, 'O');
+  checkEnd();
+}
+
+function place(i, mark) {
+  state[i] = mark;
+  cells[i].textContent = mark;
+  cells[i].classList.add(mark === 'X' ? 'x' : 'o');
+}
+
+function checkEnd() {
+  const winner = getWinner();
+  if (winner) {
+    gameOver = true;
+    const winCombo = WINS.find(w => w.every(i => state[i] === winner));
+    winCombo.forEach(i => cells[i].classList.add('win'));
+    if (winner === 'X') {
+      status.textContent = "You win!";
+      scores.x++;
+    } else {
+      status.textContent = "Computer wins!";
+      scores.o++;
+    }
+    updateScore();
+    return true;
+  }
+  if (state.every(c => c)) {
+    gameOver = true;
+    status.textContent = "It's a draw!";
+    scores.d++;
+    updateScore();
+    return true;
+  }
+  status.textContent = state.filter(c => c).length % 2 === 0 ? "Your turn (X)" : "Computer thinking...";
+  return false;
+}
+
+function getWinner() {
+  for (const [a, b, c] of WINS) {
+    if (state[a] && state[a] === state[b] && state[b] === state[c]) return state[a];
+  }
+  return null;
+}
+
+function bestMove() {
+  let best = -Infinity, move = -1;
+  for (let i = 0; i < 9; i++) {
+    if (state[i]) continue;
+    state[i] = 'O';
+    const score = minimax(false, -Infinity, Infinity);
+    state[i] = '';
+    if (score > best) { best = score; move = i; }
+  }
+  return move;
+}
+
+function minimax(isMax, alpha, beta) {
+  const w = getWinner();
+  if (w === 'O') return 10;
+  if (w === 'X') return -10;
+  if (state.every(c => c)) return 0;
+
+  if (isMax) {
+    let best = -Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (state[i]) continue;
+      state[i] = 'O';
+      best = Math.max(best, minimax(false, alpha, beta));
+      state[i] = '';
+      alpha = Math.max(alpha, best);
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (state[i]) continue;
+      state[i] = 'X';
+      best = Math.min(best, minimax(true, alpha, beta));
+      state[i] = '';
+      beta = Math.min(beta, best);
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+function updateScore() {
+  document.getElementById('xWins').textContent = scores.x;
+  document.getElementById('oWins').textContent = scores.o;
+  document.getElementById('draws').textContent = scores.d;
+}
+
+restartBtn.addEventListener('click', init);
+init();
+</script>
+</body>
+</html>
